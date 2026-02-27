@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ConNoQ1</title>
+
+<style>
+body{
+    font-family: Arial, sans-serif;
+    margin:0;
+    background:#f2f2f2;
+}
+.container{
+    max-width:900px;
+    margin:auto;
+    padding:10px;
+}
+h1{text-align:center;}
+.section{
+    background:white;
+    padding:15px;
+    margin-top:15px;
+    border-radius:10px;
+    box-shadow:0 0 5px rgba(0,0,0,0.1);
+}
+input, select{
+    padding:8px;
+    width:100%;
+    margin-top:5px;
+    margin-bottom:10px;
+    border-radius:5px;
+    border:1px solid #ccc;
+}
+button{
+    padding:6px 10px;
+    border:none;
+    border-radius:5px;
+    cursor:pointer;
+    font-size:13px;
+}
+.btn-primary{background:#28a745;color:white;}
+.btn-add{background:#007bff;color:white;}
+.btn-delete{background:red;color:white;}
+.btn-close{background:#555;color:white;margin-top:10px;width:100%;}
+.member-box{display:flex;flex-wrap:wrap;gap:8px;}
+.member-item{
+    background:#e9ecef;
+    padding:5px 8px;
+    border-radius:20px;
+    font-size:13px;
+    display:flex;
+    align-items:center;
+    gap:5px;
+}
+.member-name{
+    cursor:pointer;
+    padding:8px;
+    background:#f8f9fa;
+    border-radius:8px;
+}
+.member-name:hover{background:#d4edda;}
+.total-box{
+    display:grid;
+    grid-template-columns: repeat(auto-fill,minmax(140px,1fr));
+    gap:8px;
+}
+.card{
+    border-bottom:1px solid #ddd;
+    padding:10px 0;
+    font-size:14px;
+}
+.modal{
+    position:fixed;
+    top:0;left:0;
+    width:100%;
+    height:100%;
+    background:rgba(0,0,0,0.5);
+    display:none;
+    justify-content:center;
+    align-items:center;
+}
+.modal-content{
+    background:white;
+    width:95%;
+    max-width:400px;
+    padding:20px;
+    border-radius:10px;
+    max-height:90%;
+    overflow:auto;
+}
+.hidden{display:none;}
+</style>
+</head>
+<body>
+
+<div class="container">
+<h1>💰Hiệp hội những người đỗ nợ phiên bản Vip Pro💰</h1>
+
+<div class="section">
+<h3>Tổng nợ (bấm vào tên xem chi tiết)</h3>
+<div id="tongNo" class="total-box"></div>
+</div>
+
+<div class="section">
+<h3>Chủ nợ (Tổng tiền đã chi)</h3>
+<div id="chuNo" class="total-box"></div>
+</div>
+
+<div class="section">
+<h3>Tạo Phiếu</h3>
+
+<label>Tên món</label>
+<input type="text" id="tenMon">
+
+<label>Số tiền</label>
+<input type="number" id="soTien">
+
+<label>Người chi tiền</label>
+<select id="nguoiChi"></select>
+
+<div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;">
+    <h4 style="margin:0;">Danh sách thành viên</h4>
+    <button class="btn-add" style="padding:4px 8px;" onclick="toggleAddMember()">➕</button>
+</div>
+
+<div id="memberManage" class="member-box"></div>
+
+<div id="addMemberBox" class="hidden">
+    <input type="text" id="tenThanhVienMoi" placeholder="Nhập tên">
+    <button class="btn-add" onclick="themThanhVien()">Lưu</button>
+</div>
+
+<h4>Chọn thành viên</h4>
+<div id="thanhVienBox" class="member-box"></div>
+
+<br>
+<button class="btn-primary" onclick="taoPhieu()">Tạo Phiếu</button>
+</div>
+
+<div class="section">
+<h3>Danh sách phiếu</h3>
+<div id="danhSachPhieu"></div>
+</div>
+</div>
+
+<div class="modal" id="modal">
+<div class="modal-content" id="modalContent"></div>
+</div>
+
+<script>
+
+let members = JSON.parse(localStorage.getItem("members")) || 
+["An","Bình","Cường","Dũng","Hà","Minh","Phúc"];
+
+let phieuList = JSON.parse(localStorage.getItem("phieuList")) || [];
+
+function saveMembers(){
+    localStorage.setItem("members", JSON.stringify(members));
+}
+function savePhieu(){
+    localStorage.setItem("phieuList", JSON.stringify(phieuList));
+}
+
+function toggleAddMember(){
+    document.getElementById("addMemberBox").classList.toggle("hidden");
+}
+
+function renderNguoiChi(){
+    const select=document.getElementById("nguoiChi");
+    select.innerHTML="";
+    members.forEach(m=>{
+        select.innerHTML+=`<option value="${m}">${m}</option>`;
+    });
+}
+
+function themThanhVien(){
+    const ten=document.getElementById("tenThanhVienMoi").value.trim();
+    if(!ten) return;
+    if(members.includes(ten)) return;
+
+    members.push(ten);
+    saveMembers();
+    document.getElementById("tenThanhVienMoi").value="";
+    document.getElementById("addMemberBox").classList.add("hidden");
+    render();
+}
+
+function xoaThanhVien(ten){
+    if(!confirm("Xoá thành viên này?")) return;
+
+    members=members.filter(m=>m!==ten);
+    phieuList.forEach(p=>{
+        p.thanhVien=p.thanhVien.filter(tv=>tv!==ten);
+    });
+
+    saveMembers();
+    savePhieu();
+    render();
+}
+
+function xoaPhieu(id){
+    if(!confirm("Xoá phiếu này?")) return;
+
+    phieuList=phieuList.filter(p=>p.id!==id);
+    savePhieu();
+    render();
+}
+
+function taoPhieu(){
+    const tenMon=document.getElementById("tenMon").value.trim();
+    const soTien=parseFloat(document.getElementById("soTien").value);
+    const nguoiChi=document.getElementById("nguoiChi").value;
+    const selected=[...document.querySelectorAll("#thanhVienBox input:checked")]
+        .map(cb=>cb.value);
+
+    if(!tenMon||!soTien||selected.length===0){
+        alert("Nhập đầy đủ thông tin!");
+        return;
+    }
+
+    const tienMoiNguoi = Math.round(soTien / selected.length);
+
+    phieuList.push({
+        id:Date.now(),
+        tenMon,
+        soTien,
+        nguoiChi,
+        thanhVien:selected,
+        tienMoiNguoi,
+        ngay:new Date().toLocaleString()
+    });
+
+    savePhieu();
+    document.getElementById("tenMon").value="";
+    document.getElementById("soTien").value="";
+    render();
+}
+
+function render(){
+    renderNguoiChi();
+    renderMembersCheckbox();
+    renderMemberManage();
+
+    let tongNo={};
+    let tongChi={};
+
+    members.forEach(m=>{
+        tongNo[m]=0;
+        tongChi[m]=0;
+    });
+
+    phieuList.forEach(p=>{
+        p.thanhVien.forEach(tv=>{
+            if(tongNo[tv]!=undefined){
+                tongNo[tv]+=p.tienMoiNguoi;
+            }
+        });
+
+        if(tongChi[p.nguoiChi]!=undefined){
+            tongChi[p.nguoiChi]+=p.soTien;
+        }
+    });
+
+    const tongDiv=document.getElementById("tongNo");
+    tongDiv.innerHTML="";
+    members.forEach(m=>{
+        tongDiv.innerHTML+=`
+            <div class="member-name" onclick="xemChiTiet('${m}')">
+                <b>${m}</b><br>${tongNo[m].toLocaleString()} đ
+            </div>
+        `;
+    });
+
+    const chuNoDiv=document.getElementById("chuNo");
+    chuNoDiv.innerHTML="";
+    members.forEach(m=>{
+        if(tongChi[m] > 0){
+            chuNoDiv.innerHTML+=`
+                <div class="member-name">
+                    <b>${m}</b><br>${tongChi[m].toLocaleString()} đ
+                </div>
+            `;
+        }
+    });
+
+    const ds=document.getElementById("danhSachPhieu");
+    ds.innerHTML="";
+    phieuList.forEach(p=>{
+        ds.innerHTML+=`
+            <div class="card">
+                <b>${p.tenMon}</b><br>
+                🕒 ${p.ngay}<br>
+                💳 Người chi: <b>${p.nguoiChi}</b><br>
+                👥 ${p.thanhVien.join(", ")}<br>
+                💰 ${p.soTien.toLocaleString()} đ<br>
+                ➗ ${p.tienMoiNguoi.toLocaleString()} đ/người
+                <br><br>
+                <button class="btn-delete" onclick="xoaPhieu(${p.id})">❌ Xoá</button>
+            </div>
+        `;
+    });
+}
+
+function renderMembersCheckbox(){
+    const box=document.getElementById("thanhVienBox");
+    box.innerHTML="";
+    members.forEach(m=>{
+        box.innerHTML+=`
+            <label class="member-item">
+                <input type="checkbox" value="${m}"> ${m}
+            </label>
+        `;
+    });
+}
+
+function renderMemberManage(){
+    const div=document.getElementById("memberManage");
+    div.innerHTML="";
+    members.forEach(m=>{
+        div.innerHTML+=`
+            <div class="member-item">
+                ${m}
+                <button class="btn-delete" onclick="xoaThanhVien('${m}')">❌</button>
+            </div>
+        `;
+    });
+}
+
+function xemChiTiet(ten){
+    let tong=0;
+    let html=`<h3>${ten}</h3>`;
+
+    phieuList.forEach(p=>{
+        if(p.thanhVien.includes(ten)){
+            tong+=p.tienMoiNguoi;
+            html+=`
+                <div style="margin-bottom:8px;">
+                    <b>${p.tenMon}</b><br>
+                    ${p.ngay}<br>
+                    ${p.tienMoiNguoi.toLocaleString()} đ
+                </div>
+            `;
+        }
+    });
+
+    html+=`<hr><b>Tổng: ${tong.toLocaleString()} đ</b>`;
+    html+=`<button class="btn-close" onclick="dongModal()">Đóng</button>`;
+
+    document.getElementById("modalContent").innerHTML=html;
+    document.getElementById("modal").style.display="flex";
+}
+
+function dongModal(){
+    document.getElementById("modal").style.display="none";
+}
+
+render();
+
+</script>
+</body>
+</html>
